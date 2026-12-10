@@ -38,24 +38,7 @@ jobs:
       - name: no autocrlf
         run: git config --global core.autocrlf false
 
-      # Checked out into a NAMED directory. rs/Cargo.toml takes the engine
-      # as `path = "../../parser/rs"` (and the jsonic grammar and the debug
-      # plugin the same way, and jsonic takes the JSON core by path in
-      # turn), which resolves relative to rs/, so the siblings have to sit
-      # beside this checkout rather than inside it.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
-        with:
-          path: css
-
-      # Sibling main, not a release: the crates are taken by path, so this
-      # is the only resolution there is. It is also what the Go port is
-      # measured against in CI, so all three ports see the same engine.
-      - name: clone the sibling crates
-        run: |
-          git clone --depth 1 https://github.com/tabnas/parser.git parser
-          git clone --depth 1 https://github.com/tabnas/json.git json
-          git clone --depth 1 https://github.com/tabnas/jsonic.git jsonic
-          git clone --depth 1 https://github.com/tabnas/debug.git debug
 
       # Pinned to the MSRV in rs/Cargo.toml rather than to `stable`, so this
       # fails on a change that needs a newer compiler instead of passing here
@@ -68,14 +51,17 @@ jobs:
           rustup toolchain install 1.85 --profile minimal --component clippy,rustfmt
           rustup default 1.85
 
-      # fmt, build, test (doctests included), clippy and rustdoc, with the
-      # lockfile checks: everything lives in the script so this file and a
-      # contributor's local run cannot say different things. The conformance
-      # suite fetches the pinned reworkcss corpus for itself
-      # (rs/tests/reworkcss.rs), and FAILS rather than skipping if the fetch
-      # did not produce one. Do not add a skip here to make a red run green.
+      # fmt, build, test (doctests included), clippy and rustdoc, all
+      # `--locked`: everything else lives in the script, so this file and a
+      # contributor's local run cannot say different things. Every
+      # dependency comes from crates.io, at the version rs/Cargo.lock
+      # records, as a consumer of the crate gets it: no other repository is
+      # cloned. The conformance suite fetches the pinned reworkcss corpus
+      # for itself (rs/tests/reworkcss.rs), and FAILS rather than skipping
+      # if the fetch did not produce one. Do not add a skip here to make a
+      # red run green.
       - name: rust gate
-        run: css/ci/rust/run.sh
+        run: ci/rust/run.sh
 
   # The TS/Rust differential probe. Separate job because it needs the
   # TypeScript port built, which the job above does not.
@@ -86,17 +72,9 @@ jobs:
       - name: no autocrlf
         run: git config --global core.autocrlf false
 
+      # The probe builds the crate, with every dependency from crates.io at
+      # the version rs/Cargo.lock records, as the gate above does.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
-        with:
-          path: css
-
-      # The probe builds the crate, so it needs the same siblings.
-      - name: clone the sibling crates
-        run: |
-          git clone --depth 1 https://github.com/tabnas/parser.git parser
-          git clone --depth 1 https://github.com/tabnas/json.git json
-          git clone --depth 1 https://github.com/tabnas/jsonic.git jsonic
-          git clone --depth 1 https://github.com/tabnas/debug.git debug
 
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020  # v7.0.0
         with:
@@ -116,11 +94,10 @@ jobs:
       # it installs anything. A probe job that dies there reports a red gate
       # that compared no runtimes at all.
       - name: build ts
-        working-directory: css/ts
+        working-directory: ts
         run: |
           npm install
           npm run build
 
       - name: probe
-        working-directory: css
         run: bash scripts/divergence-probe-rs.sh 4000

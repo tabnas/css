@@ -44,7 +44,7 @@ those two loaders cannot drift from each other either.
 contract, written out again, plus a small JSON reader. There IS a Rust half of
 `@tabnas/support` (the `tabnas-support` crate), and `rs/` does not take it.
 The crate's dependencies are the engine and jsonic, plus the debug plugin for
-the tests, all by path on sibling checkouts; adding `tabnas-support` would be
+the tests, all from crates.io; adding `tabnas-support` would be
 a dependency change, which waits on the maintainer's instruction (see the
 root `AGENTS.md`). Until then the loader is written out again, and it is the
 one place a divergence could hide in the LOADER rather than in the parser,
@@ -89,8 +89,8 @@ there.
   expected value — unless a port has exposed a genuine TS defect, in which
   case fix TS first and pin the corrected behaviour here.
 - A new fixture must pass in ALL THREE runtimes: run `go test ./...` (from
-  `go/`), `cargo test` (from `rs/`, with the sibling checkouts the root
-  `AGENTS.md` lists) and `npm test` (from `ts/`) before considering it done.
+  `go/`), `cargo test` (from `rs/`) and `npm test` (from `ts/`) before
+  considering it done.
   A fixture that is red in one runtime by construction does not belong here
   — a real cross-runtime divergence is recorded in
   [`divergent.tsv`](divergent.tsv), explained in the root `AGENTS.md`, and

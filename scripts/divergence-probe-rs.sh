@@ -48,13 +48,7 @@ for arg in "$@"; do
   esac
 done
 WORK="$(mktemp -d)"
-# rs/Cargo.lock is committed, and the `cargo build` below is not `--locked`
-# (the siblings are checkouts of main, whose versions move), so it can
-# rewrite the lock. Put it back on the way out: a probe run must not change
-# a dependency pin as a side effect, which is what ci/rust/run.sh holds to.
-LOCK="$HERE/rs/Cargo.lock"
-cp "$LOCK" "$WORK/Cargo.lock.before"
-trap 'cmp -s "$WORK/Cargo.lock.before" "$LOCK" || cp "$WORK/Cargo.lock.before" "$LOCK"; rm -rf "$WORK"' EXIT
+trap 'rm -rf "$WORK"' EXIT
 
 node -e '
 const fs = require("fs")
@@ -137,7 +131,10 @@ console.error("probe: generated " + out.length + " inputs")
 HOST="$(rustc -vV | sed -n 's/^host: //p')"
 [ -n "$HOST" ] || { echo "probe: rustc did not report a host triple" >&2; exit 2; }
 
-PARSE="$(cargo build --manifest-path "$HERE/rs/Cargo.toml" --example parse \
+# `--locked`, as ci/rust/run.sh: the build resolves from the committed
+# rs/Cargo.lock and never rewrites it, so a probe run changes no dependency
+# pin as a side effect.
+PARSE="$(cargo build --locked --manifest-path "$HERE/rs/Cargo.toml" --example parse \
   --target "$HOST" --message-format=json-render-diagnostics |
   node -e 'let s = ""
 process.stdin.on("data", (d) => (s += d))

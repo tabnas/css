@@ -35,13 +35,9 @@ so the examples on this page need no other entry. Version 0.5.9 on crates.io
 is a different implementation: it has no dependencies, and none of the plugin
 API this page describes.
 
-The `Cargo.toml` in this repository differs from the published one. Its own
-dependencies are named by relative path to sibling checkouts
-(`path = "../../parser/rs"`), so a build here needs `tabnas/parser`,
-`tabnas/json`, `tabnas/jsonic` and, for the tests, `tabnas/debug` to be
-cloned beside it. The release workflow swaps those paths for crates.io
-versions when it publishes the crate. A crate taken from git does not get
-that swap.
+The `Cargo.toml` in this repository names the same crates from crates.io,
+at the versions `Cargo.lock` records, so a build here needs no other
+checkout, and a crate taken from git resolves as the published one does.
 
 The crate needs Rust 1.85 or later, the engine's own floor.
 
@@ -152,12 +148,8 @@ details.
 ### Building from a checkout
 
 The engine, jsonic, the strict-JSON grammar jsonic takes, and the debug
-plugin the tests use are sibling checkouts, the standard tabnas development
-model. Clone [`parser`](https://github.com/tabnas/parser),
-[`json`](https://github.com/tabnas/json),
-[`jsonic`](https://github.com/tabnas/jsonic) and
-[`debug`](https://github.com/tabnas/debug) next to this repository, and
-`cargo test` in `rs/` builds against them.
+plugin the tests use all come from crates.io, at the versions `Cargo.lock`
+records, so `cargo test` in `rs/` needs no other checkout.
 
 ## Untrusted input
 
