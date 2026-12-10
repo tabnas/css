@@ -51,9 +51,9 @@ test/css-parsing-tests
 # Written by the counts script while measuring, removed after.
 .vale-counts.ini
 
-# Rust build output. rs/Cargo.lock IS committed: it records the
-# third-party pins the sibling crates bring in, and ci/rust/run.sh checks
-# every cargo run leaves it describing the same resolution.
+# Rust build output. rs/Cargo.lock IS committed: it records the resolution
+# from crates.io, the tabnas crates and the third-party pins they bring in,
+# and ci/rust/run.sh runs every cargo command `--locked` against it.
 rs/target
 
 .DS_Store

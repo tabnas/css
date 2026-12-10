@@ -26,27 +26,25 @@ cd go && go build ./... && go test ./...
 cd rs && cargo build && cargo test
 ```
 
-The Rust crate is a plugin on the engine and takes it by path from sibling
-checkouts: clone `tabnas/parser`, `tabnas/json`, `tabnas/jsonic` and
-`tabnas/debug` next to this repository, and use Rust 1.85 or newer
+The Rust crate is a plugin on the engine and takes it, with the other
+tabnas crates it uses, from crates.io; use Rust 1.85 or newer
 (`rust-version` in `rs/Cargo.toml`). The shared workflow has no Rust step,
-so this repository's own `.github/workflows/rust.yml` clones those siblings
-and runs `ci/rust/run.sh`; run it locally too (`make gate-rs`) before
-opening a PR that touches `rs/`, the grammar, or a shared fixture.
-`rs/Cargo.lock` is committed: commit a change to it only when you meant
-one, and the gate fails a lock that no longer describes the manifest.
+so this repository's own `.github/workflows/rust.yml` runs
+`ci/rust/run.sh`; run it locally too (`make gate-rs`) before opening a PR
+that touches `rs/`, the grammar, or a shared fixture. `rs/Cargo.lock` is
+committed, and the gate runs every cargo command `--locked`, so it fails a
+lock that no longer describes the manifest: commit a change to the lock
+with the manifest change that needs it.
 
-The TypeScript and Go sides install published packages, `@tabnas/*` from
-the npm registry and `github.com/tabnas/*/go` from the module proxy, so they
-need no other checkout. Sibling checkouts are optional there: to work
-against unreleased siblings, clone them into the same parent directory and
-run admin's `scripts/link.sh`, which links them over
-`ts/node_modules/@tabnas/*` and writes a `go.work` one level up. Never commit
-that wiring. CI builds the siblings named in `.github/workflows/ci.yml`'s
-`deps` from source. The Rust checkouts above are needed because
-`rs/Cargo.toml` stays path-only: the crates are on crates.io, and the release
-workflow swaps the paths for crates.io versions only when it publishes
-`tabnas-css`.
+Every side installs published packages, at the versions the manifests and
+lockfiles name: `@tabnas/*` from the npm registry, `github.com/tabnas/*/go`
+from the module proxy, and the crates from crates.io. None needs another
+checkout, and CI resolves exactly what a consumer does: it clones no other
+repository. To work against unreleased siblings, clone them into the same
+parent directory and run admin's `scripts/link.sh`, which links them over
+`ts/node_modules/@tabnas/*` and writes a `go.work` one level up. Never
+commit that wiring, nor a `replace` or a Cargo `path` to a sibling: a
+change in another repository arrives here by its release.
 
 ## Commit messages
 

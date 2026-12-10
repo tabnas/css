@@ -55,6 +55,30 @@ script or loop you write, and anything sent to the background.
 
 A quick command that finishes within 30 seconds needs nothing extra.
 
+## Core principle: every port depends on published releases
+
+**Every port depends only on published releases of its dependencies.**
+This is the maintainer's instruction: "for all ports, ts,go,rs, each
+repo MUST use public published versions of deps". It covers TypeScript,
+Go and Rust alike, and every manifest this repository commits:
+
+- **A committed manifest names a published version**: an npm range that
+  the npm registry resolves, a Go module version on the module proxy, a
+  crates.io version. Never a `file:`, `link:` or `portal:` specifier or
+  a bare path, a `replace` that leaves this repository, a committed
+  `go.work`, or a Cargo `path` that leaves this repository. A path inside
+  this repository, to a harness or a benchmark of its own, names no
+  other repository and stays.
+- **CI resolves what a consumer resolves.** Every workflow builds and
+  tests this repository against the registries, at the versions its
+  manifests and lockfiles name. None clones, links or builds another
+  repository in place of a dependency.
+- **A change in another repository arrives by its release.** It is
+  published there first, and this repository's manifest then moves to
+  that release, its latest, as the first core principle has it. A
+  sibling checkout linked for local work is never committed, and a test
+  passed against one says nothing of what a consumer installs.
+
 ## What this project is
 
 `@tabnas/css` is a **grammar plugin** that parses
@@ -232,7 +256,7 @@ through the value to the same `;` or `}`, so a test cannot reach it.
 |---|---|
 | [`ts/`](ts/) | **Canonical** TypeScript implementation — the `@tabnas/css` package (version in `ts/package.json`). Plugin in `src/css.ts`. Peer-depends on `@tabnas/jsonic` and `@tabnas/parser`. No CLI. |
 | [`go/`](go/) | Go port — `github.com/tabnas/css/go` (`const VERSION` in `go/css.go`). Plugin `Css` plus `MakeJsonic` / `Parse`. Requires `github.com/tabnas/parser/go`, imported as `tabnas` for the engine's types (`tabnas.Tabnas`, `tabnas.Rule`, `tabnas.Options`, …), and `github.com/tabnas/jsonic/go` for jsonic's own `jsonic.Make`, which builds the base engine and reads the grammar text. |
-| [`rs/`](rs/) | Rust port — the `tabnas-css` crate (`version` in `rs/Cargo.toml`, `VERSION` in `rs/src/lib.rs`, and the crate's own entry in the committed `rs/Cargo.lock`). A plugin on the engine: `plugin` / `css` / `make` / `make_with`, plus `parse` / `parse_with` / `Css`. `plugin.rs` (the install, and the actions that build the AST), `lex.rs` (the `cssToken` matcher and its scanners, and the lex subscriber), `grammar.rs` (the embedded grammar and `OPTIONS_DOC`, the canonical option overrides), `value.rs` (the crate's own `Value`, iterative throughout). Depends on `tabnas-parser` and `tabnas-jsonic` by path on sibling checkouts; see **Build & test**. |
+| [`rs/`](rs/) | Rust port — the `tabnas-css` crate (`version` in `rs/Cargo.toml`, `VERSION` in `rs/src/lib.rs`, and the crate's own entry in the committed `rs/Cargo.lock`). A plugin on the engine: `plugin` / `css` / `make` / `make_with`, plus `parse` / `parse_with` / `Css`. `plugin.rs` (the install, and the actions that build the AST), `lex.rs` (the `cssToken` matcher and its scanners, and the lex subscriber), `grammar.rs` (the embedded grammar and `OPTIONS_DOC`, the canonical option overrides), `value.rs` (the crate's own `Value`, iterative throughout). Depends on `tabnas-parser` and `tabnas-jsonic` from crates.io; see **Build & test**. |
 | [`css-grammar.jsonic`](css-grammar.jsonic) | **Single source of truth** for the grammar rules, authored in jsonic syntax. |
 | [`ts/embed-grammar.js`](ts/embed-grammar.js) | Embeds `css-grammar.jsonic` into **all three** of `src/css.ts`, `go/css.go` and `rs/src/grammar.rs` (between `BEGIN/END EMBEDDED` markers). Runs first in `npm run build`. |
 | [`alchemy/render.alc`](alchemy/render.alc) | **CSS's render**, an [alchemy](https://github.com/tabnas/alchemy) library whose entry point `css-render` writes the reader's tree back as CSS text that reads back as the same tree: every node type the contract above lists, rules and at-rules with their selectors, preludes and blocks, comments where the reader keeps them, and the raw text of selectors, values and params as the reader keeps it. The manifest's `translate` object in [`tabnas.plugin.json`](tabnas.plugin.json) names it, names the tree it writes (`schema`: `css-ast`, a stylesheet object at the root, `root`), names no embed (a plain tree has no CSS form, so a host composes a translation into CSS only from CSS itself or from a program that builds the tree), and says what a written document does not keep (`loss`). The render takes a node's members in any order: the TypeScript and Rust trees keep the reader's, `type` first, and the Go port's nodes are plain maps, which a Go host walks in sorted key order, `type` after the members it decides, so a node writes nothing until its type and the members its opening needs have come, and holds back a block that begins before them. [`test/spec/render.tsv`](test/spec/render.tsv) pins documents the render wrote, the same for both orders, and what every reader reads from them. The round trip that runs the render needs alchemy, which this repository does not depend on. |
@@ -244,7 +268,7 @@ through the value to the same `;` or `}`, so a test cannot reach it.
 | [`go/conformance_test.go`](go/conformance_test.go) | `TestMain` — fetches the pinned corpus before any Go test runs, so the Go conformance runner is never left without one. |
 | [`rs/AGENTS.md`](rs/AGENTS.md) | The crate's own agents guide: what is specific to the Rust port (its layout, how the plugin sits on the Rust engine and what that changes, its gates, and the version sites the release orchestrator does not rewrite). |
 | [`rs/tests/`](rs/tests/) | Rust suite: `parity.rs` (the shared `test/spec/*.tsv` fixtures, every row three ways: `Css::parse`, the plugin on jsonic, the plugin on a bare engine), `divergent.rs` (the divergence register), `reworkcss.rs` (the external conformance corpus, with its own fetch), `css.rs` (what a fixture cannot express, plus the crate's API), `plugin.rs` (the plugin surface: the two result forms, options, a second install, the tree form's depth bound, recovery), `grammar.rs` (the embed vs the file on disk, the installed rules, and the `css` group on every alternate), `repeat.rs` (every repetition a replace loop: rule depth constant over 10,000 items), `debug_model.rs` (`tabnas-debug` composition, the Rust half of `debug-model.test.ts`), `memory.rs` (peak memory held under ceilings by a counting allocator), `perf.rs` (instance-reuse guard), `version.rs` (`VERSION` vs `Cargo.toml` and `ts/package.json`), `translate.rs` (the translation parts `translate()` carries vs the files the manifest names), `reader.rs` (a parse from a reader against the parse of the same text; see "A parse from a reader"), `support/mod.rs` (the fixture loader, a JSON reader and the canonical compare, standing in for `@tabnas/support`), `support/corpus.rs` (the reworkcss corpus, as `reworkcss.rs` and `reader.rs` read it). The doc examples run as doctests via `#[cfg(doctest)]` in `rs/src/lib.rs`. |
-| [`ci/rust/run.sh`](ci/rust/run.sh) | The Rust gate, run by `.github/workflows/rust.yml` and by `make gate-rs`: the sibling checkouts, the MSRV toolchain, the lockfile checks, fmt, build, tests, doctests, clippy and rustdoc. See **Build & test**. |
+| [`ci/rust/run.sh`](ci/rust/run.sh) | The Rust gate, run by `.github/workflows/rust.yml` and by `make gate-rs`: the MSRV toolchain, then fmt, build, tests, doctests, clippy and rustdoc, all `--locked`. See **Build & test**. |
 | [`test/divergent.tsv`](test/divergent.tsv) | The executable divergence register (ADR-14): one row per input the three ports disagree on, one cell per runtime, read by `ts/test/divergent.test.ts`, `go/divergent_test.go` and `rs/tests/divergent.rs`. It sits BESIDE `test/spec/` because every runtime runs everything in that directory. |
 | [`scripts/divergence-probe.sh`](scripts/divergence-probe.sh), [`go/divergence_probe_test.go`](go/divergence_probe_test.go) | TS/Go differential probe over a deterministic generated corpus, comparing each rejection's error code as well as the verdict, with newlines carried as the fixtures' `\n` escape. A GATE (exits non-zero on divergence); `.github/workflows/divergence.yml` (job `ts-go-probe`) runs it, and is the only CI job that does. The Go half is inert unless `CSS_DUMP_IN`/`CSS_DUMP_OUT` are set. Runs with the default options only. |
 | [`scripts/divergence-probe-rs.sh`](scripts/divergence-probe-rs.sh), [`scripts/probe-lines.cjs`](scripts/probe-lines.cjs) | TS/Rust differential probe, same contract. It runs the corpus once per OPTION COMBINATION, all four of them, where the TS/Go probe runs the defaults only — two of the TS/Go divergences recorded below need `position: true`, and are invisible to it. |
@@ -761,7 +785,7 @@ before any test, so `go test ./...` fetches it for itself; if it is still
 absent afterwards `TestReworkcssCases` / `TestReworkcssAcceptReject`
 **fail** rather than skip.
 
-Rust (from `rs/`, with the sibling checkouts in place):
+Rust (from `rs/`):
 
 ```bash
 cargo build --all-targets
@@ -770,32 +794,28 @@ cargo clippy --all-targets --all-features -- -D warnings
 cargo fmt --check
 ```
 
-The crate takes the engine (`tabnas = { package = "tabnas-parser", path =
-"../../parser/rs" }`) and `tabnas-jsonic` (`path = "../../jsonic/rs"`) by
-path, and `tabnas-debug` (`path = "../../debug/rs"`) as a dev-dependency the
-same way. `tabnas-jsonic` takes `tabnas-json` by path in turn, so four
-repositories are cloned next to this one: `tabnas/parser`, `tabnas/json`,
-`tabnas/jsonic` and `tabnas/debug`. Those crates bring in third-party ones
-from crates.io, so the first build needs registry access. `rust-version` is
-1.85, the engine's own floor.
+The crate takes the engine (`tabnas = { package = "tabnas-parser", version
+= "0.12.22" }`) and `tabnas-jsonic` from crates.io, and `tabnas-debug` as a
+dev-dependency the same way; `tabnas-jsonic` brings in `tabnas-json` itself.
+Every one of them, and the third-party crates they bring in, resolves from
+the registry at the version `rs/Cargo.lock` records, so the first build
+needs registry access and no other checkout. `rust-version` is 1.85, the
+engine's own floor.
 
 The full gate is `ci/rust/run.sh`, which `.github/workflows/rust.yml` runs
-and `make gate-rs` runs locally. In order, it checks that the four siblings
-are there, runs through the 1.85 toolchain when rustup has it (and warns when
-it does not, since a newer compiler accepts what 1.85 rejects), checks that
-`rs/Cargo.lock`'s entry for this crate matches `rs/Cargo.toml`, runs
-`fmt --check`, `build --all-targets`, `test --all-targets`, `test --doc`
-(`--all-targets` does not include doctests), `clippy --all-targets
---all-features -- -D warnings` and `RUSTDOCFLAGS="-D warnings" cargo doc
---no-deps`, and last compares the whole lock with what it was before the
-run, the siblings' versions masked. `make test-rs` is the fast loop.
+and `make gate-rs` runs locally. In order, it runs through the 1.85
+toolchain when rustup has it (and warns when it does not, since a newer
+compiler accepts what 1.85 rejects), then runs `fmt --check`,
+`build --all-targets`, `test --all-targets`, `test --doc` (`--all-targets`
+does not include doctests), `clippy --all-targets --all-features -- -D
+warnings` and `RUSTDOCFLAGS="-D warnings" cargo doc --no-deps`, every cargo
+command that resolves with `--locked`. `make test-rs` is the fast loop.
 
-`rs/Cargo.lock` is committed, and no cargo command here is `--locked`,
-deliberately: the siblings are checkouts of `main`, so `--locked` would fail
-every pull request, Rust or not, on the day one of them bumps its version.
-A cargo run can therefore rewrite the lock. The gate puts it back as it
-found it, and fails when anything but a sibling's version moved; commit a
-lock change only when you meant one.
+`rs/Cargo.lock` is committed, and `--locked` makes cargo refuse to change
+it: a version bump, or a dependency added, removed or moved, without its
+lock fails the gate rather than passing on a lock the runner rewrote.
+Moving a dependency to a newer release is a commit of `rs/Cargo.toml` and
+`rs/Cargo.lock` together.
 
 `rs/tests/reworkcss.rs` runs `scripts/fetch-reworkcss-tests.sh` for itself
 before any case, so `cargo test` fetches the corpus the way `go test` does;
@@ -828,8 +848,6 @@ Narrower, when iterating:
 (cd go && go test ./...)               # unit tests + shared fixtures + conformance
 (cd rs && cargo test)                  # the same, plus the doc examples
 ```
-
-The Rust lines need the sibling checkouts described under **Build & test**.
 
 The differential probes are gates but are NOT part of `make test`, because
 each needs the other runtime built. Run them when you change the grammar, the
@@ -910,11 +928,11 @@ The steps, in order:
    **The Rust crate goes to crates.io through `release.yml`.** Its `crates`
    job calls `crates-release.yml` with the release tag, on every release
    (see that file's header for the trusted-publisher setup). The job
-   publishes `rs/` from the tag, rewriting each sibling path dependency into
-   a requirement on that crate's newest version on crates.io and dropping
-   the path-only dev-dependency, and `cargo publish` verify-builds against
-   those versions. crates.io has carried this plugin crate since 0.5.10,
-   built on `tabnas-parser` and `tabnas-jsonic`. Its 0.5.9 is the crate as
+   publishes `rs/` from the tag as committed, `--locked`, since
+   `rs/Cargo.toml` already names every tabnas crate by its crates.io
+   version, and `cargo publish` verify-builds against those versions.
+   crates.io has carried this plugin crate since 0.5.10, built on
+   `tabnas-parser` and `tabnas-jsonic`. Its 0.5.9 is the crate as
    it was before the engine, with no dependencies; the plugin crate removed
    public items 0.5.9 has (the `machine` module, `grammar::{Grammar, Alt,
    RuleDef}`, `Css::grammar()`, `lex::{Token, Lex, Point, start_pos,
@@ -1099,8 +1117,8 @@ re-dispatch.
 ### Never commit the local wiring
 
 Testing against unreleased siblings means symlinked `node_modules`,
-`replace` directives and a workspace. None of it may reach a commit, and
-`git add -A` is how it does:
+`replace` directives, a workspace and a Cargo `path`. None of it may reach
+a commit, and `git add -A` is how it does:
 
 - `go mod edit -replace …=/abs/path` — CI reports it as `replacement
   directory /… does not exist`.
@@ -1115,6 +1133,9 @@ Testing against unreleased siblings means symlinked `node_modules`,
   skips is validating the *declared version* of a module it replaces with a
   local one — which is exactly the part that hides a bad dependency bump,
   and why the `GOWORK=off` run above exists.
+- A `path` to a sibling crate in `rs/Cargo.toml`. In CI no checkout sits
+  beside this one, so it does not resolve, and `ci/rust/run.sh` runs
+  `--locked`, so a lock written against it fails there too.
 - Scratch files — anything written to measure something.
 
 Stage deliberately (`git add <path>`) and read `git status --short` before
@@ -1209,27 +1230,27 @@ It asserts the AST rule set is present
 decls self-replace), and that the model JSON round-trips.
 `rs/tests/debug_model.rs` is the Rust half, over `tabnas-debug`: the same
 rules, start rule, plugin and edges, plus the `sel`, `kfitems` and `kfsel`
-replace loops. It cannot skip, because `tabnas-debug` is a dev-dependency on
-the sibling checkout and a missing one fails the build. There is no Go
+replace loops. It cannot skip, because `tabnas-debug` is a dev-dependency
+from crates.io and a missing one fails the build. There is no Go
 equivalent: the Go module does not require the debug plugin.
 
 ## CI
 
 `.github/workflows/ci.yml` calls the org-standard reusable workflow
-`tabnas/.github/.github/workflows/polyglot-ci.yml` with
-`deps: "parser support debug json jsonic"` — it clones that closure as
-siblings, builds each, then runs `npm test` here (the composition test runs
-because `@tabnas/debug` is a devDependency) and `go build` / `go test` for the
-Go module.
+`tabnas/.github/.github/workflows/polyglot-ci.yml` with no `deps` and no
+`build-order`, so it clones and links no other repository: it installs every
+dependency from npm and the Go module proxy, at the versions the manifests
+name, then runs `npm test` here (the composition test runs because
+`@tabnas/debug` is a devDependency) and `go build` / `go test` for the Go
+module.
 
 The shared workflow does not know about Rust, so
 [`.github/workflows/rust.yml`](.github/workflows/rust.yml) covers it. Its
-`rust` job checks this repository out into `css/`, clones `tabnas/parser`,
-`tabnas/json`, `tabnas/jsonic` and `tabnas/debug` beside it (their `main`:
-the crate takes them by path, so that is the only resolution there is),
-installs the 1.85 toolchain with rustup, and runs `ci/rust/run.sh` (see
-**Build & test**). Its `probe` job clones the same siblings, builds the
-TypeScript port and runs the TS/Rust differential probe. Both run on every
+`rust` job checks this repository out, installs the 1.85 toolchain with
+rustup, and runs `ci/rust/run.sh` (see **Build & test**), with every crate
+from crates.io and no other repository cloned. Its `probe` job builds the
+TypeScript port and the crate, the same way, and runs the TS/Rust
+differential probe. Both run on every
 push to `main` and every pull request. Run them locally (`make gate-rs`,
 `make probe-rs`) before pushing anything that touches `rs/`, the grammar, or
 a fixture — the workflow is the gate, not the first place to find out.

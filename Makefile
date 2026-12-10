@@ -1,10 +1,11 @@
 # Build, test and publish the TypeScript (ts/), Go (go/) and Rust (rs/)
 # implementations. ts/ is canonical; go/ and rs/ track it.
 #
-# TypeScript and Go build against the published @tabnas siblings (npm, the
-# Go module proxy); admin/scripts/link.sh can point them at local checkouts
-# instead (node_modules symlinks and a go.work one level up). rs/ takes its
-# tabnas crates by path, so it needs the sibling checkouts.
+# Every runtime builds against the published @tabnas packages, at the
+# versions the manifests and lockfiles name: npm, the Go module proxy and
+# crates.io. admin/scripts/link.sh can point TypeScript and Go at local
+# checkouts for local work (node_modules symlinks and a go.work one level
+# up); that wiring is never committed.
 
 .PHONY: all build test clean build-ts build-go build-rs \
         test-ts test-go test-rs gate-rs version-rs clean-ts clean-go clean-rs \
@@ -67,12 +68,11 @@ tags-go:
 # release path, for the same reason a local `npm publish` is not.
 #
 # The crate takes the engine, jsonic and (for its tests) the debug plugin
-# by path from sibling checkouts: clone tabnas/parser, tabnas/json,
-# tabnas/jsonic and tabnas/debug next to this repo. These targets are the
-# fast inner loop; `gate-rs` is the full gate CI runs. rs/Cargo.lock is
-# committed and none of these is `--locked` (the siblings are checkouts of
-# main, so their versions move), so a run can rewrite it: commit a lock
-# change only when you meant one, and `gate-rs` checks that you did.
+# from crates.io, at the versions rs/Cargo.lock records. These targets are
+# the fast inner loop; `gate-rs` is the full gate CI runs, with every cargo
+# command `--locked`. These are not, so after a change to rs/Cargo.toml a
+# run can update the lock: commit the two together, and `gate-rs` checks
+# that you did.
 build-rs:
 	cd rs && cargo build --all-targets
 
@@ -89,15 +89,14 @@ clean-rs:
 # Set the Rust crate version: make version-rs V=x.y.z
 #
 # Bumps BOTH Rust version sites, rs/Cargo.toml and VERSION in rs/src/lib.rs,
-# plus the crate's own entry in rs/Cargo.lock, which ci/rust/run.sh checks
-# against the manifest before anything else runs. The release orchestrator
+# plus the crate's own entry in rs/Cargo.lock, which ci/rust/run.sh holds
+# to the manifest by running cargo `--locked`. The release orchestrator
 # rewrites the TypeScript and Go sites and does not know about these;
 # rs/tests/version.rs fails a release that forgets them.
 #
-# The lock entry is edited in place rather than by running cargo: any cargo
-# command resolves the whole graph against the sibling checkouts, and would
-# re-pin whatever they have moved, which is a dependency change a version
-# bump must not make.
+# The lock entry is edited in place rather than by running cargo, so the
+# bump changes this crate's own entry and nothing else in the lock: a
+# version bump makes no dependency change.
 version-rs:
 	@test -n "$(V)" || (echo "Usage: make version-rs V=x.y.z" && exit 1)
 	sed -i.bak 's/^version = ".*"/version = "$(V)"/' rs/Cargo.toml

@@ -30,12 +30,11 @@ Both of these were staged here and now run from `.github/workflows/`:
 
 - **`divergence.yml`** — runs `scripts/divergence-probe.sh` as a gate on
   every push to `main` and every pull request against it.
-- **`rust.yml`** — checks the repository out into `css/` beside clones of
-  `tabnas/parser`, `tabnas/json`, `tabnas/jsonic` and `tabnas/debug` (their
-  `main`, since the crate takes them by path), installs the 1.85 toolchain
+- **`rust.yml`** — checks the repository out, installs the 1.85 toolchain
   with rustup, and runs `ci/rust/run.sh`: fmt, build, tests and doctests,
-  clippy, rustdoc, and the checks that hold the committed `rs/Cargo.lock` to
-  the manifest. Its `probe` job builds against the same siblings and runs
+  clippy and rustdoc, every cargo command `--locked` against the committed
+  `rs/Cargo.lock`, with every crate from crates.io and no other repository
+  cloned. Its `probe` job builds the crate the same way and runs
   `scripts/divergence-probe-rs.sh` as a gate.
 
 

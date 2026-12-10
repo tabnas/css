@@ -47,11 +47,10 @@ window of the source at a time; `plugin()` and `css()` declare nothing,
 since a host may install the plugin beneath matchers of its own (the root
 `AGENTS.md`, "A parse from a reader").
 
-The dependencies are sibling checkouts, the standard tabnas development
-model: clone `parser`, `json`, `jsonic` and `debug` from
-`https://github.com/tabnas/` next to this repository. `rs/Cargo.toml`
-takes the engine and jsonic by path (jsonic takes json by path in turn),
-and `tabnas-debug` as a dev-dependency the same way. Dependencies change
+The dependencies come from crates.io, at the versions `Cargo.lock`
+records: `rs/Cargo.toml` takes the engine and jsonic (jsonic brings json
+itself), and `tabnas-debug` as a dev-dependency the same way. No checkout
+beside this repository is read. Dependencies change
 only on explicit instruction from the maintainer (`../CLAUDE.md`); the
 engine switch was one.
 
@@ -215,17 +214,14 @@ ci/rust/run.sh     # the full gate, from the repository root; `make gate-rs`
 make test-rs       # the fast loop: tests, doctests and clippy
 ```
 
-`ci/rust/run.sh` checks the sibling checkouts, runs through the MSRV
-toolchain (1.85, from `rust-version`; it warns when that is not
-installed), checks the lock's entry for this crate against the
-manifest, then runs `cargo fmt --check` (not `--all`, which reaches into
-the siblings), `build --all-targets`, `test --all-targets`, `test --doc`
-(`--all-targets` does not include doctests), clippy with `-D warnings`
-and `RUSTDOCFLAGS="-D warnings" cargo doc --no-deps`. Last, it diffs the
-whole lock against the committed one with the sibling versions masked,
-and puts the lock back. It does NOT pass `--locked`, deliberately: the
-siblings are resolved from their main branches, and a sibling's version
-bump would fail every pull request here.
+`ci/rust/run.sh` runs through the MSRV toolchain (1.85, from
+`rust-version`; it warns when that is not installed), then runs
+`cargo fmt --check`, `build --all-targets`, `test --all-targets`,
+`test --doc` (`--all-targets` does not include doctests), clippy with
+`-D warnings` and `RUSTDOCFLAGS="-D warnings" cargo doc --no-deps`, every
+cargo command that resolves with `--locked`: cargo refuses to change the
+committed lock, so a lock that no longer describes the manifest fails the
+gate.
 
 `cargo test` fetches the reworkcss corpus for itself (`fetch_corpus()` in
 `tests/reworkcss.rs`) and **fails** rather than skipping if it is still
@@ -243,13 +239,13 @@ cargo for the `parse` example it just built rather than deriving a path, so
 a shared target directory or a configured target triple does not break it.
 It also refuses a combination whose output matches the default mode: an
 option the corpus never reaches is a run that reports coverage it does not
-have. It restores `rs/Cargo.lock` after its build.
+have. Its build runs `--locked`, so it never changes `rs/Cargo.lock`.
 
 **`.github/workflows/rust.yml` runs all of this on every push to `main`
-and every pull request.** Two jobs: `rust` checks the repository out into `css/`,
-clones the four siblings beside it, installs Rust 1.85 with `rustup` and
-runs `css/ci/rust/run.sh`; `probe` builds the TypeScript port and runs
-`scripts/divergence-probe-rs.sh 4000` against the same siblings. Run the
+and every pull request.** Two jobs: `rust` checks the repository out,
+installs Rust 1.85 with `rustup` and runs `ci/rust/run.sh`; `probe` builds
+the TypeScript port and runs `scripts/divergence-probe-rs.sh 4000`.
+Neither clones another repository: every crate comes from crates.io. Run the
 gate locally before pushing anything that touches `rs/`, the grammar, or
 a fixture: the workflow is the gate, not the first place to find out.
 
@@ -259,27 +255,27 @@ a fixture: the workflow is the gate, not the first place to find out.
 `ts/package.json` `"version"`; `tests/version.rs` reads both and fails the
 build if either drifts. The release orchestrator rewrites the TypeScript and
 Go sites and **does not know about these two**. `make version-rs V=x.y.z`
-bumps both and this crate's own entry in `Cargo.lock`, which the gate
-checks before anything else runs.
+bumps both and this crate's own entry in `Cargo.lock`, which the gate's
+`--locked` holds to the manifest.
 
-`Cargo.lock` is committed. The gate holds it to the resolution cargo
-makes, sibling versions aside, so a change to `Cargo.toml` commits the
-updated lock with it.
+`Cargo.lock` is committed. The gate runs cargo `--locked`, so it holds
+the lock to the manifest, and a change to `Cargo.toml` commits the updated
+lock with it.
 
 crates.io has carried this engine-based crate since 0.5.10. Its 0.5.9 is
 the earlier crate, with its own lexer and rule machine and no
 dependencies. The published pages (README and `doc/`) call 0.5.9 a
 different implementation and carry no history, since they ship in the
 package. `.github/workflows/crates-release.yml` publishes `rs/` from the
-release tag on every release, rewriting each sibling path dependency into
-a requirement on that crate's newest version on crates.io, where
-`tabnas-parser`, `tabnas-jsonic` and `tabnas-json` are published. The
+release tag on every release, as committed: `Cargo.toml` names
+`tabnas-parser` and `tabnas-jsonic` by their crates.io versions, and
+`tabnas-json` comes with jsonic. The
 engine-based crate removed `mod machine`, `Css::grammar`,
 `grammar::{Grammar, Alt, RuleDef}` and `lex::{Token, Lex, Point,
 start_pos, end_pos}`, which broke a Rust caller of 0.5.9. A local `cargo
 publish` is not the release path.
 
 A consumer adds the crate with `cargo add tabnas-css` (the README's
-Install section). A crate taken from git instead needs a `[patch]` table
-per repository whose manifest names siblings by path; `aless`'s
-`Cargo.toml` uses that pattern for every tabnas crate it takes from git.
+Install section). A crate taken from git resolves its dependencies from
+crates.io, as the published one does: `Cargo.toml` names no path outside
+this repository.
